@@ -28,7 +28,6 @@ letzten Zeitraum. Die Treffer sind nummeriert, damit der Text direkt mit
 
 ```ux-session
 $ pipx install git+https://github.com/smlfg/insolvenz-cli
-< insolvenz
 $ insolvenz suche --sitz Heilbronn --land bw --tage 7
 < Suche: Sitz/Wohnsitz „Heilbronn“ (Wildcard *), Baden-Württemberg, 24.11.2026–30.11.2026
 < 1) 27.11.2026  3 IN 718/25  Heilbronn  Muster GmbH (Heilbronn, Stuttgart HRB 799053)
