@@ -1,92 +1,110 @@
-# UX-Spec: kurstool
+# UX-Spec: insolvenz
 
-Diese Datei ist die Vorlage für `docs/UX.md` in jedem neuen Repo. Sie wird vor der ersten Codezeile ausgefüllt. Alle Befehle sind so abtippbar, wie ein Mensch sie im Terminal eingibt. Beispielwerte (Tool `kurstool`, Kursnummern, Mails auf `.invalid`) werden durch die echten Werte des Projekts ersetzt.
-
-Ablauf beim Ausfüllen:
-
-1. Website live öffnen und die drei wichtigsten Aufgaben eines Menschen heraussuchen.
-2. Jede Aufgabe als Sitzung mitschreiben: Befehl, Eingabe, erwartete Ausgabe.
-3. Lesende Routen und alle Formularschritte der schreibenden Aktion ergänzen.
-4. Fixtures unter `tests/fixtures/ux/` ablegen.
-5. `python tests/harness/ux_check.py --spec-only` laufen lassen; erst bei grünem UX01 weiterbauen.
+Diese Spec beschreibt die drei wichtigsten Nutzer-Aufgaben für `insolvenz`:
+Bekanntmachungen nach Ort oder Firma suchen, einen Veröffentlichungstext lesen
+und eine Watchlist auf neue Bekanntmachungen prüfen. Alle Befehle sind so
+abtippbar, wie ein Mensch sie im Terminal eingibt. Das Portal ist öffentlich und
+read-only; es gibt keinen Login und keine schreibende Web-Aktion.
 
 ## Meta
 
-Das Meta-Objekt benennt den Befehlsnamen im PATH, den Installationsbefehl und alle Umgebungsvariablen. `base_url_env` ist Pflicht, sobald es Routen oder Formsteps gibt. `credential_env` führt dazu, dass das Tool einen `login`-Befehl haben muss.
+`INSOLVENZ_BASE_URL` zeigt im Test auf den Fake-Server. `INSOLVENZ_HEUTE`
+macht die datumsabhängigen Befehle (`--tage`, Watchlist) deterministisch.
 
 ```ux-meta
-{"tool": "kurstool",
- "install": "pipx install git+https://github.com/smlfg/kurstool-cli",
- "base_url_env": "KURSTOOL_BASE_URL",
- "env": {"KURSTOOL_STATUSGRUPPE": "studierende"},
- "credential_env": ["KURSTOOL_LOGIN_USER", "KURSTOOL_LOGIN_PASSWORD"]}
+{"tool": "insolvenz",
+ "install": "pipx install git+https://github.com/smlfg/insolvenz-cli",
+ "base_url_env": "INSOLVENZ_BASE_URL",
+ "env": {"INSOLVENZ_HEUTE": "2026-11-30"}}
 ```
 
 ## Sitzungen
 
-Jede Sitzung ist eine Nutzer-Aufgabe. Es müssen mindestens drei sein, darunter Login, Suche per Name und eine schreibende Aktion. `$` ist ein Befehl, `>` eine Eingabe, `<` eine erwartete Ausgabe und `!` der erwartete Exit-Code. Der Installationsbefehl wird von der Harness durch eine lokale Installation in ein frisches venv ersetzt.
+### Installation und Suche nach Sitz
 
-### Installation und Login
-
-Der Login fragt im Terminal interaktiv nach Benutzer und Passwort. Das Passwort wird nicht angezeigt und nicht gespeichert; die Sitzung landet im Schlüsselbund oder in einer Datei mit Rechten 0600. Die Zugangsdaten stammen aus einem Testkonto, nie aus echten Daten.
+Der erste Befehl nach der Installation sucht Bekanntmachungen eines Ortes im
+letzten Zeitraum. Die Treffer sind nummeriert, damit der Text direkt mit
+`insolvenz zeige 1` geöffnet werden kann.
 
 ```ux-session
-$ pipx install git+https://github.com/smlfg/kurstool-cli
-< kurstool
-$ kurstool login
-< Benutzer:
-> max.mustermann@example.invalid
-< Passwort:
-> geheim
-< Login erfolgreich
+$ pipx install git+https://github.com/smlfg/insolvenz-cli
+< insolvenz
+$ insolvenz suche --sitz Heilbronn --land bw --tage 7
+< Suche: Sitz/Wohnsitz „Heilbronn“ (Wildcard *), Baden-Württemberg, 24.11.2026–30.11.2026
+< 1) 27.11.2026  3 IN 718/25  Heilbronn  Muster GmbH (Heilbronn, Stuttgart HRB 799053)
+< 2) 26.11.2026  4 IN 910/18  Heilbronn  Beispiel Handel GmbH (Heilbronn, Stuttgart HRB 743420)
+< 3) 25.11.2026  5 IK 612/26  Heilbronn  Testbau UG (haftungsbeschränkt) (Heilbronn, Stuttgart HRB 769195)
+< 3 Bekanntmachungen. Text anzeigen: insolvenz zeige 1
 ! exit 0
 ```
 
-### Kurse nach Namen suchen
+### Suche nach Firma und Gegenstand
 
-Der Suchbegriff ist positional. Die Ausgabe zeigt Namen und Kursnummer, damit ein Mensch ohne Nachschlagen weiterarbeiten kann.
+Der Suchbegriff steht positional. Ohne eigene Wildcard ergänzt das Tool
+beidseitig `*`, damit auch Registerzusätze wie „GmbH & Co. KG“ gefunden werden.
+Der Gegenstand wird per deutschem Namen angegeben, nie als interner Code.
 
 ```ux-session
-$ kurstool search volleyball
-< 1) Volleyball Anfänger (Kurs 32304)
-< 2) Volleyball Fortgeschritten (Kurs 32305)
+$ insolvenz suche "GmbH" --land bw --gegenstand eroeffnung --tage 7
+< Suche: Firma/Name „GmbH“ (Wildcard *), Baden-Württemberg, Gegenstand „Eröffnungen“, 24.11.2026–30.11.2026
+< 1) 27.11.2026  3 IN 718/25  Heilbronn  Muster GmbH (Heilbronn, Stuttgart HRB 799053)
+< 2) 26.11.2026  4 IN 910/18  Heilbronn  Beispiel Handel GmbH (Heilbronn, Stuttgart HRB 743420)
+< 2 Bekanntmachungen. Text anzeigen: insolvenz zeige 1
 ! exit 0
 ```
 
-### Kurs verbindlich buchen
+### Veröffentlichungstext anzeigen
 
-Die schreibende Aktion zeigt zuerst Kurs, Ort und Preis. Danach fragt sie mit Default Nein. Erst nach `j` werden alle Formularschritte bis zur endgültigen Bestätigung gesendet. Bei `N` endet der Befehl ohne Request an einen Schritt ohne `before_confirm`.
+Nach einer Suche öffnet `zeige 1` den Text des ersten Treffers. Der Text wird
+nicht dauerhaft gespeichert. Ohne TTY und ohne `--erster` gibt `zeige` bei
+mehreren Treffern nur die nummerierte Liste aus (Exit 2).
 
 ```ux-session
-$ kurstool book "Volleyball Anfänger"
-< Kurs: Volleyball Anfänger (32304)
-< Ort: Sporthalle Nord
-< Preis: 25,00 EUR
-< Buchung verbindlich? [j/N]
-> j
-< Buchung bestätigt
-< Bestätigungsnummer: KB-2026-0042
+$ insolvenz suche "Muster GmbH" --land bw --tage 7
+< Suche: Firma/Name „Muster GmbH“ (Wildcard *), Baden-Württemberg, 24.11.2026–30.11.2026
+< 1) 27.11.2026  3 IN 718/25  Heilbronn  Muster GmbH (Heilbronn, Stuttgart HRB 799053)
+< 1 Bekanntmachung. Text anzeigen: insolvenz zeige 1
+$ insolvenz zeige 1
+< 27.11.2026 · 3 IN 718/25 · Insolvenzgericht Heilbronn
+< Muster GmbH, Heilbronn (Stuttgart HRB 799053)
+< Eröffnung des Insolvenzverfahrens über das Vermögen der Muster GmbH, Musterstraße 1, 74072 Heilbronn.
+< - Schuldnerin -
+! exit 0
+```
+
+### Watchlist anlegen und prüfen
+
+Die Watchlist speichert nur Firma, optional Sitz und einen Hash je gesehener
+Bekanntmachung, nie den Veröffentlichungstext. Der erste Lauf meldet den
+aktuellen Treffer als neu, der zweite Lauf nichts mehr.
+
+```ux-session
+$ insolvenz watch add "Muster GmbH" --sitz Heilbronn
+< Watchlist-Eintrag gespeichert: Muster GmbH (Sitz Heilbronn)
+$ insolvenz watch list
+< 1) Muster GmbH (Sitz Heilbronn)
+$ insolvenz watch
+< Prüfe 1 Watchlist-Eintrag (letzte 14 Tage, 17.11.2026–30.11.2026) ...
+< NEU: 27.11.2026  3 IN 718/25  Heilbronn  Muster GmbH
+< 1 neue Bekanntmachung.
+$ insolvenz watch
+< Prüfe 1 Watchlist-Eintrag (letzte 14 Tage, 17.11.2026–30.11.2026) ...
+< Keine neuen Bekanntmachungen.
 ! exit 0
 ```
 
 ## Lesende Routen
 
-Hier stehen alle Routen, die die Sitzungen gegen den Fake-Server brauchen. `path` wird ohne Querystring exakt verglichen; `query_contains` ist optional. Der Login ist ein POST, löst aber keine Buchung aus und gehört deshalb zu den lesenden Routen. Die Antwortdateien liegen relativ zum Repo.
+Alle Sitzungen sprechen nur den Fake-Server an. Die Suche ist ein POST auf
+dieselbe JSF-Seite, der Detailabruf ein JSF-Ajax-POST; beides ist lesend.
 
 ```ux-routes
-[{"method":"POST","path":"/login","response":"tests/fixtures/ux/login_erfolg.html","status":200,"content_type":"text/html; charset=utf-8"},
- {"method":"GET","path":"/kurse","query_contains":"volleyball","response":"tests/fixtures/ux/kurse.html","status":200,"content_type":"text/html; charset=utf-8"},
- {"method":"GET","path":"/kurse/32304","response":"tests/fixtures/ux/kurs_32304.html","status":200,"content_type":"text/html; charset=utf-8"}]
+[{"method":"GET","path":"/ap/suche.jsf","response":"tests/fixtures/ux/suche_formular.html","status":200,"content_type":"text/html; charset=utf-8"},
+ {"method":"POST","path":"/ap/suche.jsf","response":"tests/fixtures/ux/ergebnis_muster.html","status":200,"content_type":"text/html; charset=utf-8"},
+ {"method":"POST","path":"/ap/ergebnis.jsf","response":"tests/fixtures/ux/detail_muster.xml","status":200,"content_type":"application/xml; charset=utf-8"}]
 ```
 
-## Formularschritte der schreibenden Aktion
+## Formularschritte
 
-Die Liste enthält ALLE Requests in Reihenfolge, bis die Buchung endgültig bestätigt ist. `sends` nennt Feldnamen, die im Body vorkommen müssen; ein `*` am Ende erlaubt Präfix-Treffer. `before_confirm: true` ist nur für Schritte erlaubt, die vor der `[j/N]`-Frage laufen und nichts verbindlich auslösen, zum Beispiel das Öffnen des Formulars. `live: erkundet` heißt lesend auf der echten Seite gesehen, `live: synthetisch` heißt nachgebaut und als solches markiert.
-
-```ux-formsteps
-[{"id":"formular_oeffnen","method":"POST","path":"/buchen/32304","sends":["kurs_id"],"response":"tests/fixtures/ux/buchen_formular.html","before_confirm":true,"live":"erkundet"},
- {"id":"teilnehmerdaten","method":"POST","path":"/buchen/32304","sends":["vorname","nachname","email","statusgruppe"],"response":"tests/fixtures/ux/buchen_uebersicht.html","live":"synthetisch"},
- {"id":"verbindlich","method":"POST","path":"/buchen/32304","sends":["bestaetigungstoken"],"response":"tests/fixtures/ux/buchen_bestaetigt.html","final":true,"live":"synthetisch"}]
-```
-
-Der letzte Schritt trägt `"final": true`. Fehlt ein Schritt oder endet die Aktion nach dem ersten Request, meldet `ux_check.py` UX08 und `ux_session.py` bricht den Lauf ab. Beide Gates müssen grün sein, bevor der Build als fertig gilt.
+Es gibt keine schreibende Aktion und damit keine `ux-formsteps`. Das Absenden
+der Suche und das Öffnen eines Veröffentlichungstextes sind lesende Requests.
