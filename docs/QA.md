@@ -18,7 +18,7 @@
 
 ## Ergebnis
 
-**33 OK, 0 FAIL, 1 SKIP (34 Zeilen).**
+**34 OK, 0 FAIL, 1 SKIP (35 Zeilen).** Zeile 35 aus der Abnahme am 2026-12-01 (Befund in Zeile 30 korrigiert).
 
 | # | Prüfung | Befehl | Erwartet | Ergebnis | Beleg (gekürzt) |
 |---|---|---|---|---|---|
@@ -34,14 +34,14 @@
 | 10 | Umlaute | `--land "Baden-Württemberg"`, `--gegenstand "Eröffnung"` | funktioniert | OK | beide Exit 0, Kriterien korrekt aufgelöst |
 | 11 | Landfilter über alle Treffer | BW- und BY-Suche gegen `gerichte`-Listen | alle Gerichte im Land | OK | BW: 19/19 (Sitz) und 5/5 (Firma); BY: 10/10 |
 | 12 | Sitz- und Datumsfilter | `--sitz …`, `--von/--bis` | alle Treffer passen | OK | Sitz 19/19; Datum 5/5 im Fenster |
-| 13 | Aktenzeichenfilter | `--aktenzeichen "1 IN 67/26"` | exakt | OK | 1/1 exakt |
-| 14 | Registerfilter | `--register "Freiburg im Breisgau HRB 611637"` | alle Tokens | OK | 1/1 enthält Gericht + HRB-Nummer |
+| 13 | Aktenzeichenfilter | `--aktenzeichen "<AZ aus Live-Suche>"` | exakt | OK | 1/1 exakt |
+| 14 | Registerfilter | `--register "<Registergericht> HRB <Nr. aus Live-Suche>"` | alle Tokens | OK | 1/1 enthält Gericht + HRB-Nummer |
 | 15 | Limit | `--limit 2` | genau 2 nach Filterung | OK | 2 Treffer |
 | 16 | Deduplizierung/Sortierung | drei Live-Ergebnislisten | keine Duplikate | OK | 0 Duplikate in 19/5/10 Treffern |
 | 17 | Leere Trefferliste | synthetischer Firmenname | Exit 0, Anzahl 0 | OK | `anzahl: 0`, Exit 0 |
 | 18 | `zeige` per Nummer | `insolvenz zeige 1` … `5` | Text, Exit 0 | OK | 5/5 Exit 0, Text vorhanden |
-| 19 | `zeige` per Aktenzeichen | `insolvenz zeige "1 IN 67/26" --erster --json` | Text, Exit 0 | OK | Exit 0, Text vorhanden |
-| 20 | `zeige` mehrdeutig ohne TTY | `insolvenz zeige "1 IN 67/26" --json` | Liste + Exit 2 | OK | 13 Kandidaten, Exit 2, Hinweis auf `--erster` |
+| 19 | `zeige` per Aktenzeichen | `insolvenz zeige "<AZ aus Live-Suche>" --erster --json` | Text, Exit 0 | OK | Exit 0, Text vorhanden |
+| 20 | `zeige` mehrdeutig ohne TTY | `insolvenz zeige "<AZ aus Live-Suche>" --json` | Liste + Exit 2 | OK | 13 Kandidaten, Exit 2, Hinweis auf `--erster` |
 | 21 | Interaktiver Prompt, EOF/falsche Eingabe | `script` + Ctrl+D bzw. `0` bei mehrdeutigem `zeige` | Prompt, sauberer Abbruch | OK | Prompt erschien; Exit 2; kein Traceback |
 | 22 | Watchlist live | `watch add/list`, `watch`, `watch remove` | Exit 0, nur Neue | OK | add/list/check/remove Exit 0; zweiter Check „keine neuen“ |
 | 23 | Konfiguration | `config land bw`, `config`, `config land` | Exit 0; Rechte 0700/0600 | OK | Datei 0600, Ordner 0700 |
@@ -51,11 +51,12 @@
 | 27 | Ungültige Basis-URL | `INSOLVENZ_BASE_URL=nicht-eine-url` | Exit 2, Hinweis | OK | „Basis-URL ist ungültig“ |
 | 28 | Eingabevalidierung | Land, Datum, Gegenstand, Gericht, Limit, Tage, `--von > --bis`, `--tage`+`--bis` | Exit 2 + nächster Schritt | OK | 8/8 Exit 2 mit Hinweis |
 | 29 | Datenschutzgrenzen | `>14` Tage ohne Name/AZ/Register; fehlendes Land | Exit 2 + nächster Schritt | OK | beide Exit 2 mit konkretem Hinweis |
-| 30 | Suche nur mit Bundesland | `insolvenz suche --land bw --tage 7 --json` | laut `INTERFACE.md` erlaubt (1 Land, 14 Tage) | OK (nach Fix f23b483) | Exit 0, Land BW, 7 Tage; BW-Portal meldet bei der Breite „zu viele Treffer“, HB-Lauf liefert 20 Treffer |
+| 30 | Suche nur mit Bundesland | `insolvenz suche --land bw --tage 7 --json` | laut `INTERFACE.md` erlaubt (1 Land, 14 Tage) | OK (nach Fix f23b483 + 18c0c97) | Exit 0 bei kleinem Land (HB: 20 Treffer); BW meldet das Portal „zu viele Treffer“ – bis 18c0c97 gab das Tool dafür fälschlich Exit 0 mit 0 Treffern aus, siehe Zeile 35 |
 | 31 | Fehlertext bei ungültigem Limit | `insolvenz suche … --limit abc --json` | nennt `--limit` | OK (nach Fix d568664) | Exit 2, Meldung `--limit erwartet eine ganze Zahl`, Hinweis `--limit 5` |
 | 32 | `zeige` nach leerer letzter Suche | `insolvenz zeige 1` nach 0-Treffer-Suche | „letzte Suche ohne Treffer“ | OK (nach Fix f0299e5) | Exit 1, Meldung „letzte Suche enthielt keine Treffer“ + nächster Schritt |
 | 33 | Testsuite | `scratch/venv/bin/pytest -q` | grün | OK | 72 passed |
 | 34 | Login/EOF | kein `login`-Befehl vorhanden | SKIP (read-only) | SKIP | UX09 SKIP; interaktiver Prompt in Zeile 21 geprüft |
+| 35 | Quellhinweis „zu viele Treffer“ | `insolvenz suche --land bw --tage 7` (live) | Fehler mit nächstem Schritt, nie `anzahl: 0` | OK (nach Fix 18c0c97) | Exit 2, „Portal meldet zu viele Treffer (über 1000)“ + Hinweis zum Einschränken; Tests 37cb1b8 |
 
 ## Behobene FAILs – Nachprüfung (S6)
 
@@ -100,3 +101,7 @@ Der Fehlertext lautet jetzt `--limit erwartet eine ganze Zahl`; der Hinweis
   Code-Inspektion geprüft, nicht gemessen.
 - `zeige <Aktenzeichen>` ist bewusst bundesweit mehrdeutig; das Verhalten
   (Liste + Exit 2 ohne TTY, `--erster` für Agenten) entspricht der Schnittstelle.
+
+## Abnahme 2026-12-01 (Orchestrator)
+
+Frische Installation per `pipx install --force git+https://github.com/smlfg/insolvenz-cli`, README-Schnellstart und Live-Stichproben (Sitz Heilbronn: 19/19 Sitz/Datum passend; „GmbH“ + Eröffnung: 5/5; ungültiges Land/Limit/Zeitraum: Exit 2 mit Hinweis). Befund: `--land bw --tage 7` lieferte Exit 0 mit 0 Treffern, obwohl das Portal „zu viele Treffer“ meldete (S6 hatte den Hinweis notiert, aber OK gesetzt). Fix 18c0c97 (+ Test 37cb1b8, Doku 4ec9f2e): Exit 2 mit Hinweis. Live-Aktenzeichen und Registernummern in diesem Dokument durch Platzhalter ersetzt.
