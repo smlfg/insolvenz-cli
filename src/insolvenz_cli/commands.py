@@ -147,13 +147,18 @@ def cmd_zeige(args) -> int:
 
     if referenz.isdigit():
         state = load_state()
-        last = state.get("last_search") or {}
+        last = state.get("last_search")
+        if not isinstance(last, dict):
+            raise NotFoundError(
+                "Bekanntmachung nicht gefunden: keine letzte Suche vorhanden",
+                'zuerst `insolvenz suche "Firma" --land bw --tage 7` ausführen',
+            )
         treffer = last.get("treffer") or []
         index = int(referenz)
         if not treffer:
             raise NotFoundError(
-                "Bekanntmachung nicht gefunden: keine letzte Suche vorhanden",
-                'zuerst `insolvenz suche "Firma" --land bw --tage 7` ausführen',
+                "Bekanntmachung nicht gefunden: letzte Suche enthielt keine Treffer",
+                'mit anderen Kriterien erneut suchen, z. B. `insolvenz suche "Firma" --land bw --tage 14`',
             )
         if index < 1 or index > len(treffer):
             raise NotFoundError(
