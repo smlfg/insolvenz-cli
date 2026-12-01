@@ -216,7 +216,9 @@ def _select_first(form: SearchForm, needle: str) -> None:
         form.fields[name] = options[0][0]
 
 
-def apply_criteria(form: SearchForm, crit: Criteria) -> None:
+def apply_criteria(
+    form: SearchForm, crit: Criteria, court_loader=None
+) -> None:
     if crit.land_code:
         name = form.select_name("bundesland")
         chosen = None
@@ -246,8 +248,12 @@ def apply_criteria(form: SearchForm, crit: Criteria) -> None:
 
     if crit.gericht:
         name = form.select_name("insolvenzgericht")
-        match = best_match(crit.gericht, form.selects.get(name, []) if name else [])
-        if match is None:
+        options = form.selects.get(name, []) if name else []
+        if not options and court_loader is not None:
+            options = court_loader(crit.land_code)
+            name = form.select_name("insolvenzgericht")
+        match = best_match(crit.gericht, options)
+        if match is None or name is None:
             raise UsageError(
                 f"Insolvenzgericht nicht gefunden: {crit.gericht!r}",
                 "mit `insolvenz gerichte --land <land>` die Namen anzeigen",
@@ -344,6 +350,7 @@ def normalize_row(row: dict) -> dict:
         "register": " ".join((row.get("register") or "").split()),
         "detail": {
             "action": detail.get("action") or "/ap/ergebnis.jsf",
+            "source": detail.get("image"),
             "fields": dict(detail.get("fields") or {}),
         },
     }

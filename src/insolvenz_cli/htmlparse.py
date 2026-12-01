@@ -245,3 +245,31 @@ def parse_results(html: str) -> tuple[list[dict], str | None]:
     parser.feed(html)
     parser.close()
     return parser.rows, parser.next_href
+
+
+def parse_select_options(
+    html: str, needle: str
+) -> tuple[str | None, list[tuple[str, str]]]:
+    """Liest ein Select aus einer JSF-Ajax-Antwort (CDATA-Fragment)."""
+    import html as _html
+    import re
+
+    select = re.search(
+        r"<select\b[^>]*name=\"([^\"]*)\"[^>]*>(.*?)</select>",
+        html,
+        re.S | re.I,
+    )
+    if select is None:
+        return None, []
+    name = select.group(1)
+    if needle.casefold() not in name.casefold():
+        return None, []
+    options: list[tuple[str, str]] = []
+    for value, label in re.findall(
+        r"<option\b[^>]*value=\"([^\"]*)\"[^>]*>(.*?)</option>",
+        select.group(2),
+        re.S | re.I,
+    ):
+        text = re.sub(r"<[^>]+>", "", label)
+        options.append((_html.unescape(value), " ".join(_html.unescape(text).split())))
+    return name, options

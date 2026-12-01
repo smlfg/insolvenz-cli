@@ -24,6 +24,11 @@ USER_AGENT = (
     "(+https://github.com/smlfg/insolvenz-cli)"
 )
 SEARCH_PATH = "/ap/suche.jsf"
+_AJAX_HEADERS = {
+    "Faces-Request": "partial/ajax",
+    "X-Requested-With": "XMLHttpRequest",
+    "Accept": "application/xml, text/xml, */*; q=0.01",
+}
 
 
 @dataclass
@@ -79,9 +84,12 @@ class PortalClient:
         method: str,
         url: str,
         fields: dict[str, str] | None = None,
+        extra_headers: dict[str, str] | None = None,
     ) -> Response:
         data = None
         headers = {"User-Agent": USER_AGENT, "Accept": "*/*"}
+        if extra_headers:
+            headers.update(extra_headers)
         if fields is not None:
             data = urllib.parse.urlencode(fields).encode("utf-8")
             headers["Content-Type"] = "application/x-www-form-urlencoded"
@@ -180,9 +188,59 @@ class PortalClient:
             )
         return response.text()
 
-    def fetch_detail(self, action: str, fields: dict[str, str]) -> str:
+    def load_courts(
+        self, form: SearchForm, land_code: str | None
+    ) -> list[tuple[str, str]]:
+        from .htmlparse import parse_select_options
+
+        land_name = form.select_name("bundesland")
+        if land_name is not None and land_code:
+            form.fields[land_name] = land_code
+        current = form.select_options("insolvenzgericht")
+        source = land_name
+        if source is None:
+            return current
+
+        fields = dict(form.fields)
+        fields.update(
+            {
+                "jakarta.faces.partial.ajax": "true",
+                "jakarta.faces.source": source,
+                "jakarta.faces.partial.execute": source,
+                "jakarta.faces.partial.render": "frm_suche:lsi_insolvenzgerichte",
+                "jakarta.faces.partial.event": "valueChange",
+                "jakarta.faces.behavior.event": "valueChange",
+            }
+        )
+        response = self.request("POST", form.action, fields, _AJAX_HEADERS)
+        if response.status != 200 or "xml" not in response.content_type.casefold():
+            return current
+        name, options = parse_select_options(response.text(), "insolvenzgericht")
+        if not options:
+            return current
+        if name:
+            form.selects[name] = options
+            form.fields[name] = options[0][0]
+        return options
+
+    def fetch_detail(
+        self,
+        action: str,
+        fields: dict[str, str],
+        source: str | None = None,
+    ) -> str:
+        fields = dict(fields)
+        if source:
+            fields.setdefault("jakarta.faces.partial.ajax", "true")
+            fields.setdefault("jakarta.faces.source", source)
+            fields.setdefault("jakarta.faces.partial.execute", source)
+            fields.setdefault(
+                "jakarta.faces.partial.render", "msgs frm_text:ihd_text"
+            )
+            fields.setdefault("jakarta.faces.partial.event", "click")
+            fields.setdefault("jakarta.faces.behavior.event", "click")
         url = urllib.parse.urljoin(self.base_url + "/", action or "/ap/ergebnis.jsf")
-        response = self.request("POST", url, fields)
+        response = self.request("POST", url, fields, _AJAX_HEADERS)
         if response.status in (404, 410):
             raise NotFoundError(
                 "Bekanntmachung nicht gefunden",

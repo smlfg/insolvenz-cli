@@ -13,6 +13,7 @@ from .domain import (
     BUNDESLAENDER,
     german_date,
     normalize,
+    parse_iso_date,
     resolve_land,
     today,
 )
@@ -21,6 +22,7 @@ from .search import (
     Criteria,
     apply_criteria,
     criteria_json,
+    dedupe_key,
     make_matcher,
     prepare_criteria,
 )
@@ -90,7 +92,9 @@ def cmd_suche(args) -> int:
     crit = prepare_criteria(args, config)
     client = _client()
     form = client.fetch_search_form()
-    apply_criteria(form, crit)
+    apply_criteria(
+        form, crit, court_loader=lambda code: client.load_courts(form, code)
+    )
     treffer = search_pages(client, form, make_matcher(crit), crit.limit)
     _store_last_search(crit, treffer)
 
@@ -156,7 +160,45 @@ def cmd_zeige(args) -> int:
                 f"Treffer {index} nicht gefunden",
                 f"eine Nummer zwischen 1 und {len(treffer)} wählen",
             )
-        candidates = [treffer[index - 1]]
+        stored = treffer[index - 1]
+        az = (stored.get("aktenzeichen") or "").strip()
+        if not az:
+            raise NotFoundError(
+                "Gespeicherter Treffer hat kein Aktenzeichen",
+                "mit `insolvenz suche …` erneut suchen",
+            )
+        kriterien = last.get("kriterien") or {}
+        try:
+            von = parse_iso_date(kriterien.get("von", ""), "gespeicherter Zeitraum")
+            bis = parse_iso_date(kriterien.get("bis", ""), "gespeicherter Zeitraum")
+        except (TypeError, ValueError, UsageError):
+            von = today() - _dt.timedelta(days=14)
+            bis = today()
+        crit = Criteria(
+            name=None,
+            sitz=None,
+            land_code=kriterien.get("land"),
+            land_name=None,
+            gericht=None,
+            gegenstand_key=None,
+            gegenstand_name=None,
+            aktenzeichen=az,
+            register=None,
+            von=von,
+            bis=bis,
+            limit=50,
+        )
+        client = _client()
+        form = client.fetch_search_form()
+        apply_criteria(form, crit)
+        found = search_pages(client, form, make_matcher(crit), crit.limit)
+        wanted = dedupe_key(stored)
+        candidates = [item for item in found if dedupe_key(item) == wanted] or found
+        if not candidates:
+            raise NotFoundError(
+                "Bekanntmachung nicht gefunden",
+                f'insolvenz suche "{az}"',
+            )
         title_referenz = referenz
     else:
         now = today()
@@ -199,9 +241,12 @@ def cmd_zeige(args) -> int:
     else:
         candidate = candidates[0]
 
-    client = _client()
     detail = candidate.get("detail") or {}
-    text = client.fetch_detail(detail.get("action"), detail.get("fields") or {})
+    text = client.fetch_detail(
+        detail.get("action"),
+        detail.get("fields") or {},
+        source=detail.get("source"),
+    )
 
     if _json_mode(args):
         return _emit_json(
@@ -301,7 +346,7 @@ def cmd_gerichte(args) -> int:
 
     client = _client()
     form = client.fetch_search_form()
-    options = form.select_options("insolvenzgericht")
+    options = client.load_courts(form, code)
     courts = sorted(
         {
             label.strip()

@@ -137,3 +137,19 @@ def test_fehlendes_bundesland_im_formular_ist_nutzungsfehler():
     )
     with pytest.raises(UsageError):
         apply_criteria(form, crit)
+
+
+def test_ajax_antwort_liefert_gerichtsoptionen():
+    from insolvenz_cli.htmlparse import parse_select_options
+
+    xml = """<partial-response><changes><update id="frm_suche:lsi_insolvenzgerichte"><![CDATA[
+    <select id="frm_suche:lsi_insolvenzgerichte:codelist:scl_insolvenzgericht:mysom"
+            name="frm_suche:lsi_insolvenzgerichte:codelist:scl_insolvenzgericht:mysom">
+      <option value="NO_CODE">-- Alle Insolvenzgerichte --</option>
+      <option value="B2303">Heilbronn</option>
+      <option value="B2609">Stuttgart</option>
+    </select>]]></update></changes></partial-response>"""
+    name, options = parse_select_options(xml, "insolvenzgericht")
+    assert name and name.endswith("mysom")
+    assert ("B2303", "Heilbronn") in options
+    assert len(options) == 3
