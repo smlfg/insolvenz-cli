@@ -1,3 +1,7 @@
-scratch/
 __pycache__/
+scratch/
+build/
+dist/
 *.egg-info/
+.venv/
+venv/
