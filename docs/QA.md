@@ -1,10 +1,11 @@
 # Pflicht-QA – insolvenz-cli
 
 - Datum: 2026-12-01
-- Geprüfter Stand: Commit `8d3982a`, Version `0.1.0`
+- Geprüfter Stand: Commit `dfde4ad` (Fixes), Version `0.1.0`
 - Installation: `pipx install git+https://github.com/smlfg/insolvenz-cli` in
-  `scratch/pipx`; laut `direct_url.json` wurde Commit `8d3982a` installiert,
-  also derselbe Stand wie `HEAD`.
+  `scratch/pipx`; laut `direct_url.json` wurde der ursprüngliche Stand
+  `8d3982a` installiert. Die Nachprüfung der vier FAILs lief auf `dfde4ad` aus
+  dem Arbeitsbaum (`scratch/venv`, editable).
 - Prüfer: eigener QA-Lauf (nicht der Entwickler). Es wurden nur Dateien in
   diesem Repo gelesen und nur lesende Requests an das Portal gesendet.
 - Umgebung: Linux, Python 3.14.7 im pipx-Venv, Pseudo-Terminal über
@@ -17,7 +18,7 @@
 
 ## Ergebnis
 
-**29 OK, 4 FAIL, 1 SKIP (34 Zeilen).**
+**33 OK, 0 FAIL, 1 SKIP (34 Zeilen).**
 
 | # | Prüfung | Befehl | Erwartet | Ergebnis | Beleg (gekürzt) |
 |---|---|---|---|---|---|
@@ -25,7 +26,7 @@
 | 2 | `--help` | `script -qec "insolvenz --help"` | Exit 0, lesbar | OK | Exit 0, Unterkommandos sichtbar |
 | 3 | `--version` | `script -qec "insolvenz --version"` | Exit 0 | OK | Exit 0 |
 | 4 | README-Schnellstart gegen Fake-Server | 7 Quickstart-Zeilen, `INSOLVENZ_BASE_URL` | alle Exit 0, Textausgabe | OK | 03–10: alle Exit 0, Treffer/Detail/Watch plausibel |
-| 5 | README-Schnellstart live | 7 Quickstart-Zeilen unverändert | komplett durchlaufen | **FAIL** | Zeile 3 (synthetische Firma) 0 Treffer; Zeile 4 `zeige 1` Exit 1 |
+| 5 | README-Schnellstart live | 7 Quickstart-Zeilen unverändert | komplett durchlaufen | OK (nach Fix 893a481 + dfde4ad) | 6 Tool-Befehle im Pseudo-TTY, alle Exit 0; `zeige 1` folgt der Ortssuche, Detailtext lesbar |
 | 6 | Live-Suche Sitz | `insolvenz suche --sitz Heilbronn --land bw --tage 7 --json` | plausibel, Filter halten | OK | 19 Treffer, alle Sitz/Datum/Bundesland, 0 Duplikate, Datum absteigend |
 | 7 | Live-Suche Firma + Gegenstand | `insolvenz suche "GmbH" --land bw --gegenstand eroeffnung --tage 7 --limit 5 --json` | alle Firma/Gegenstand | OK | 5/5 Name enthält GmbH; 5/5 Detailtexte nennen Eröffnung |
 | 8 | Gerichte | `insolvenz gerichte --land bw --json` | alphabetisch, vollständig | OK | 24 Gerichte, alphabetisch ab Aalen |
@@ -50,66 +51,44 @@
 | 27 | Ungültige Basis-URL | `INSOLVENZ_BASE_URL=nicht-eine-url` | Exit 2, Hinweis | OK | „Basis-URL ist ungültig“ |
 | 28 | Eingabevalidierung | Land, Datum, Gegenstand, Gericht, Limit, Tage, `--von > --bis`, `--tage`+`--bis` | Exit 2 + nächster Schritt | OK | 8/8 Exit 2 mit Hinweis |
 | 29 | Datenschutzgrenzen | `>14` Tage ohne Name/AZ/Register; fehlendes Land | Exit 2 + nächster Schritt | OK | beide Exit 2 mit konkretem Hinweis |
-| 30 | Suche nur mit Bundesland | `insolvenz suche --land bw --tage 7 --json` | laut `INTERFACE.md` erlaubt (1 Land, 14 Tage) | **FAIL** | Exit 2 „Keine Suchkriterien angegeben“ |
-| 31 | Fehlertext bei ungültigem Limit | `insolvenz suche … --limit abc --json` | nennt `--limit` | **FAIL** | Meldung nennt `–-limit` (U+2013 statt `--`) |
-| 32 | `zeige` nach leerer letzter Suche | `insolvenz zeige 1` nach 0-Treffer-Suche | „letzte Suche ohne Treffer“ | **FAIL** | Meldung „keine letzte Suche vorhanden“ |
-| 33 | Testsuite | `scratch/venv/bin/pytest -q` | grün | OK | 66 passed |
+| 30 | Suche nur mit Bundesland | `insolvenz suche --land bw --tage 7 --json` | laut `INTERFACE.md` erlaubt (1 Land, 14 Tage) | OK (nach Fix f23b483) | Exit 0, Land BW, 7 Tage; BW-Portal meldet bei der Breite „zu viele Treffer“, HB-Lauf liefert 20 Treffer |
+| 31 | Fehlertext bei ungültigem Limit | `insolvenz suche … --limit abc --json` | nennt `--limit` | OK (nach Fix d568664) | Exit 2, Meldung `--limit erwartet eine ganze Zahl`, Hinweis `--limit 5` |
+| 32 | `zeige` nach leerer letzter Suche | `insolvenz zeige 1` nach 0-Treffer-Suche | „letzte Suche ohne Treffer“ | OK (nach Fix f0299e5) | Exit 1, Meldung „letzte Suche enthielt keine Treffer“ + nächster Schritt |
+| 33 | Testsuite | `scratch/venv/bin/pytest -q` | grün | OK | 72 passed |
 | 34 | Login/EOF | kein `login`-Befehl vorhanden | SKIP (read-only) | SKIP | UX09 SKIP; interaktiver Prompt in Zeile 21 geprüft |
 
-## Offene FAILs
+## Behobene FAILs – Nachprüfung (S6)
 
-### FAIL 1 – README-Schnellstart live bricht bei `insolvenz zeige 1` ab
+Alle vier Befunde wurden im Code bzw. README behoben, mit Regressionstests
+abgesichert (`tests/acceptance/test_qa_fixes.py`) und am 2026-12-01 live erneut
+geprüft. Die Prüfung lief aus dem Arbeitsbaum auf `dfde4ad`; Live-Ausgaben
+lagen nur unter `scratch/` und wurden gelöscht.
 
-Der Schnellstart enthält eine Suche nach einer synthetischen Firma. Diese
-liefert live 0 Treffer und überschreibt die letzte Suche. Der direkt folgende
-Befehl `insolvenz zeige 1` endet deshalb mit Exit 1.
+### FAIL 1 – README-Schnellstart live – OK (nach Fix 893a481 + dfde4ad)
 
-```text
-$ insolvenz suche "Muster GmbH" --land bw --tage 7
-Suche: Firma/Name „Muster GmbH“ ...
-Keine Bekanntmachungen.                 # Exit 0
-$ insolvenz zeige 1
-Fehler: Bekanntmachung nicht gefunden: keine letzte Suche vorhanden
-Nächster Schritt: zuerst `insolvenz suche "Firma" --land bw --tage 7` ausführen
-                                        # Exit 1
-```
+Der Schnellstart öffnet den Text jetzt direkt nach der breiten Ortssuche. Alle
+sechs Tool-Befehle liefen im Pseudo-TTY mit Exit 0; `zeige 1` zeigte einen
+lesbaren Veröffentlichungstext. Die Watchlist-Zeile nutzt weiterhin das
+Beispiel aus der UX-Session.
 
-Erwartet: Der abtippbare Schnellstart läuft als Ganzes durch oder führt mit
-einem produktiven Beispiel zum Text. Nicht im Code gefixt (QA-Auftrag).
+### FAIL 2 – `zeige` nach leerer letzter Suche – OK (nach Fix f0299e5)
 
-### FAIL 2 – `zeige` nach leerer letzter Suche meldet falschen Grund
+Eine 0-Treffer-Suche speichert weiterhin eine letzte Suche. `zeige 1` meldet
+jetzt „letzte Suche enthielt keine Treffer“ mit dem Hinweis, mit anderen
+Kriterien erneut zu suchen. Ohne jede letzte Suche bleibt die bisherige
+Meldung erhalten.
 
-Nach einer Suche mit 0 Treffern existiert sehr wohl eine letzte Suche, sie ist
-nur leer. Die Meldung „keine letzte Suche vorhanden“ ist irreführend.
+### FAIL 3 – Suche nur mit Bundesland – OK (nach Fix f23b483)
 
-Erwartet: „letzte Suche enthielt keine Treffer“ plus nächster Schritt
-(erneut suchen oder andere Kriterien). Nicht im Code gefixt.
+Ein Bundesland mit höchstens 14 Tagen ist ohne Name, Aktenzeichen oder Register
+erlaubt. Live: `--land bw --tage 7` endet mit Exit 0; das Portal meldet für
+diese breite Abfrage „zu viele Treffer“, ein Lauf mit `--land hb --tage 7`
+liefert 20 Treffer. Die 14-Tage-Grenze bleibt erzwungen (Test mit 15 Tagen).
 
-### FAIL 3 – Suche nur mit Bundesland widerspricht `INTERFACE.md`
+### FAIL 4 – Fehlertext nennt `–-limit` – OK (nach Fix d568664)
 
-`INTERFACE.md` und `README.md` erlauben ohne Name, Aktenzeichen oder Register
-ausdrücklich **ein Bundesland und höchstens 14 Tage**. Das Werkzeug verlangt
-zusätzlich ein Kriterium:
-
-```text
-$ insolvenz suche --land bw --tage 7 --json
-{"kommando": "suche", "fehler": "Keine Suchkriterien angegeben", "exit": 2, ...}
-```
-
-Entweder muss die Dokumentation präzisiert werden („mindestens ein weiteres
-Kriterium“) oder das Verhalten an die dokumentierte Grenze angepasst werden.
-Nicht im Code gefixt.
-
-### FAIL 4 – Fehlertext nennt `–-limit` statt `--limit`
-
-```text
-$ insolvenz suche "GmbH" --land bw --tage 7 --limit abc --json
-{"fehler": "–-limit erwartet eine ganze Zahl", ...}
-```
-
-Das erste Zeichen ist ein Gedankenstrich (U+2013), kein doppeltes Minus. Die
-Meldung ist so nicht kopierbar. Der Hinweis darunter (`--limit 5`) ist korrekt.
-Nicht im Code gefixt.
+Der Fehlertext lautet jetzt `--limit erwartet eine ganze Zahl`; der Hinweis
+`--limit 5` bleibt. Regressionstest prüft beide Zeichenfolgen.
 
 ## Weitere Hinweise (keine FAILs)
 
