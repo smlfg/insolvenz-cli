@@ -12,7 +12,6 @@ from .domain import (
     best_match,
     fuzzy_score,
     german_date,
-    has_wildcard,
     iso_date,
     normalize,
     normalize_aktenzeichen,
@@ -220,16 +219,20 @@ def _select_first(form: SearchForm, needle: str) -> None:
 def apply_criteria(form: SearchForm, crit: Criteria) -> None:
     if crit.land_code:
         name = form.select_name("bundesland")
+        chosen = None
         if name is not None:
-            match = best_match(
-                crit.land_code, form.selects.get(name, []), threshold=0.0
+            for value, label in form.selects.get(name, []):
+                if value == crit.land_code or normalize(label) == normalize(
+                    crit.land_name or ""
+                ):
+                    chosen = value
+                    break
+        if name is None or chosen is None:
+            raise UsageError(
+                "Bundesland kommt im Portalformular nicht vor",
+                "Bundesland per Kürzel angeben, z. B. `--land bw`",
             )
-            if match is None:
-                raise UsageError(
-                    "Bundesland kommt im Portalformular nicht vor",
-                    "Bundesland per Kürzel angeben, z. B. `--land bw`",
-                )
-            form.fields[name] = match[0]
+        form.fields[name] = chosen
     else:
         _select_first(form, "bundesland")
 

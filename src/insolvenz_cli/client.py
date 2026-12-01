@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from . import __version__, storage
-from .errors import NetworkError, NotFoundError
+from .errors import NetworkError, NotFoundError, UsageError
 from .htmlparse import SearchForm, parse_search_form
 
 DEFAULT_BASE_URL = "https://neu.insolvenzbekanntmachungen.de"
@@ -54,7 +54,7 @@ class PortalClient:
             raw = DEFAULT_BASE_URL
         parsed = urllib.parse.urlsplit(raw)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
-            raise NetworkError(
+            raise UsageError(
                 f"Basis-URL ist ungültig: {raw!r}",
                 "INSOLVENZ_BASE_URL auf http(s)://… setzen",
             )

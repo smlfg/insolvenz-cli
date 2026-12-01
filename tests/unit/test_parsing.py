@@ -105,3 +105,35 @@ def test_duplikate_haben_denselben_schluessel():
     second = normalize_row(rows[1])
     assert dedupe_key(first) == dedupe_key(second)
     assert dedupe_key(first) != dedupe_key(normalize_row(rows[2]))
+
+
+def test_ungueltige_basis_url_ist_nutzungsfehler():
+    import pytest
+    from insolvenz_cli.client import PortalClient
+    from insolvenz_cli.errors import UsageError
+
+    with pytest.raises(UsageError):
+        PortalClient("ftp://example.invalid")
+
+
+def test_fehlendes_bundesland_im_formular_ist_nutzungsfehler():
+    import pytest
+    from insolvenz_cli.errors import UsageError
+
+    form = _form()
+    crit = Criteria(
+        name=None,
+        sitz=None,
+        land_code="HE",
+        land_name="Hessen",
+        gericht=None,
+        gegenstand_key=None,
+        gegenstand_name=None,
+        aktenzeichen=None,
+        register=None,
+        von=dt.date(2026, 11, 24),
+        bis=dt.date(2026, 11, 30),
+        limit=20,
+    )
+    with pytest.raises(UsageError):
+        apply_criteria(form, crit)

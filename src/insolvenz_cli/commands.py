@@ -159,6 +159,7 @@ def cmd_zeige(args) -> int:
         candidates = [treffer[index - 1]]
         title_referenz = referenz
     else:
+        now = today()
         crit = Criteria(
             name=None,
             sitz=None,
@@ -169,8 +170,8 @@ def cmd_zeige(args) -> int:
             gegenstand_name=None,
             aktenzeichen=referenz,
             register=None,
-            von=today().replace(year=today().year - 20),
-            bis=today(),
+            von=now - _dt.timedelta(days=365 * 20),
+            bis=now,
             limit=50,
         )
         client = _client()
