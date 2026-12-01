@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import html as html_module
+import re
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
@@ -245,6 +247,20 @@ def parse_results(html: str) -> tuple[list[dict], str | None]:
     parser.feed(html)
     parser.close()
     return parser.rows, parser.next_href
+
+
+def has_too_many_hits(html: str) -> bool:
+    """True, wenn die Ergebnisseite die Meldung „zu viele Treffer“ enthält.
+
+    Das Portal liefert in diesem Fall keine Tabellenzeilen und keine leere
+    Trefferliste, sondern einen Hinweis, dass die Suche auf 1000 Treffer
+    begrenzt wurde. Ein solches Ergebnis ist unvollständig.
+    """
+    if re.search(r"""id\s*=\s*["']\s*otx_zuVieleTreffer\b""", html, re.I):
+        return True
+    text = html_module.unescape(re.sub(r"<[^>]+>", " ", html))
+    text = " ".join(text.split())
+    return re.search(r"zu\s+viele\s+Treffer", text, re.I) is not None
 
 
 def parse_select_options(

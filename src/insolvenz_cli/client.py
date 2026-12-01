@@ -16,7 +16,7 @@ from typing import Callable
 
 from . import __version__, storage
 from .errors import NetworkError, NotFoundError, UsageError
-from .htmlparse import SearchForm, parse_search_form
+from .htmlparse import SearchForm, has_too_many_hits, parse_search_form
 
 DEFAULT_BASE_URL = "https://neu.insolvenzbekanntmachungen.de"
 USER_AGENT = (
@@ -29,6 +29,18 @@ _AJAX_HEADERS = {
     "X-Requested-With": "XMLHttpRequest",
     "Accept": "application/xml, text/xml, */*; q=0.01",
 }
+_TOO_MANY_MESSAGE = (
+    "Portal meldet zu viele Treffer (über 1000) – Ergebnis wäre unvollständig"
+)
+_TOO_MANY_HINT = (
+    "Suche einschränken, z. B. mit --sitz, --gericht, einem Namen "
+    "oder weniger --tage"
+)
+
+
+def _reject_too_many_hits(text: str) -> None:
+    if has_too_many_hits(text):
+        raise UsageError(_TOO_MANY_MESSAGE, _TOO_MANY_HINT)
 
 
 @dataclass
@@ -140,6 +152,7 @@ class PortalClient:
         cache_key = self._cache_key(form)
         cached = storage.cache_read(cache_key)
         if cached is not None:
+            _reject_too_many_hits(cached)
             return cached
         response = self.request("POST", form.action, form.fields)
         if response.status >= 500:
@@ -163,6 +176,7 @@ class PortalClient:
                 "Später erneut versuchen; das Portal hat sich möglicherweise geändert",
             )
         text = response.text()
+        _reject_too_many_hits(text)
         storage.cache_write(cache_key, text)
         return text
 
@@ -186,7 +200,9 @@ class PortalClient:
                 f"Folgeseite nicht abrufbar (HTTP {response.status})",
                 "Suche ohne Folgeseite wiederholen",
             )
-        return response.text()
+        text = response.text()
+        _reject_too_many_hits(text)
+        return text
 
     def load_courts(
         self, form: SearchForm, land_code: str | None
