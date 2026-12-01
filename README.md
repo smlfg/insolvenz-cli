@@ -11,10 +11,9 @@ Web-Aktion.
 ```bash
 pipx install git+https://github.com/smlfg/insolvenz-cli
 insolvenz suche --sitz Heilbronn --land bw --tage 7
-insolvenz suche "GmbH" --land bw --gegenstand eroeffnung --tage 7
-insolvenz suche "Muster GmbH" --land bw --tage 7
 insolvenz zeige 1
-insolvenz watch add "Muster GmbH" --sitz Heilbronn
+insolvenz suche "GmbH" --land bw --gegenstand eroeffnung --tage 7
+insolvenz watch add "Beispiel Handel GmbH" --sitz Heilbronn
 insolvenz watch list
 insolvenz watch
 ```

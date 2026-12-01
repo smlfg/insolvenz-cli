@@ -97,3 +97,45 @@ def test_zeige_ohne_letzte_suche_nennt_fehlende_suche():
     data = json.loads(result.stdout)
     assert "keine letzte Suche" in data["fehler"], output
     assert data.get("hinweis"), output
+
+
+def _readme_quickstart_commands() -> list[list[str]]:
+    text = (REPO / "README.md").read_text(encoding="utf-8")
+    match = re.search(r"## Schnellstart.*?```bash\n(.*?)```", text, re.S)
+    assert match is not None, "Schnellstart-Block fehlt in README.md"
+    commands: list[list[str]] = []
+    for line in match.group(1).splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if re.match(r"^(pipx|pip)\s+install\b", line):
+            continue
+        commands.append(shlex.split(line))
+    return commands
+
+
+def test_readme_schnellstart_ist_abtippbar_und_laeuft_durch():
+    commands = _readme_quickstart_commands()
+    assert commands, "Schnellstart enthält keine Befehle"
+    assert all(command[0] == "insolvenz" for command in commands), commands
+
+    zeige_index = next(
+        index
+        for index, command in enumerate(commands)
+        if command[1:2] == ["zeige"]
+    )
+    vorher = commands[zeige_index - 1]
+    assert vorher[1:2] == ["suche"], commands
+    assert "--sitz" in vorher, (
+        "vor `zeige` muss eine breite Ortssuche stehen, damit der Schnellstart "
+        f"auch live Treffer liefert: {vorher}"
+    )
+
+    with temp_home() as home, ux_server() as server:
+        env = make_env(home, server)
+        for command in commands:
+            result = run_cli(command[1:], env)
+            output = result.stdout + result.stderr
+            assert result.returncode == 0, (
+                f"Exit {result.returncode} bei {' '.join(command)}:\n{output}"
+            )
