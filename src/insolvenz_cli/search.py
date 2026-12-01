@@ -96,7 +96,16 @@ def prepare_criteria(args, config: dict, *, for_zeige: bool = False) -> Criteria
 
     von, bis = _date_range(args, today_date)
 
-    if not (for_zeige or name or sitz or gericht or aktenzeichen or register or gegenstand_key):
+    if not (
+        for_zeige
+        or name
+        or sitz
+        or gericht
+        or aktenzeichen
+        or register
+        or gegenstand_key
+        or land_code
+    ):
         raise UsageError(
             "Keine Suchkriterien angegeben",
             'z. B. `insolvenz suche "Muster GmbH" --land bw --tage 7`',
@@ -119,7 +128,7 @@ def prepare_criteria(args, config: dict, *, for_zeige: bool = False) -> Criteria
         limit = int(getattr(args, "limit", 20) or 20)
     except (TypeError, ValueError):
         raise UsageError(
-            "–-limit erwartet eine ganze Zahl", "z. B. `--limit 5`"
+            "--limit erwartet eine ganze Zahl", "z. B. `--limit 5`"
         )
     if limit < 1:
         raise UsageError("--limit muss mindestens 1 sein", "z. B. `--limit 5`")
