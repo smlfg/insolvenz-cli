@@ -6,7 +6,11 @@ import datetime as dt
 from pathlib import Path
 
 from insolvenz_cli.client import extract_detail_text
-from insolvenz_cli.htmlparse import parse_results, parse_search_form
+from insolvenz_cli.htmlparse import (
+    has_too_many_hits,
+    parse_results,
+    parse_search_form,
+)
 from insolvenz_cli.search import (
     Criteria,
     apply_criteria,
@@ -48,6 +52,22 @@ def test_ergebnisliste_parst_zeilen_und_detailformular():
     assert rows[0]["detail"]["action"] == "/ap/ergebnis.jsf"
     assert "jakarta.faces.ViewState" in rows[0]["detail"]["fields"]
     assert next_href is None
+
+
+def test_zu_viele_treffer_wird_erkannt():
+    text = (ACCEPTANCE / "zu-viele-treffer.html").read_text(encoding="utf-8")
+    assert has_too_many_hits(text)
+    rows, next_href = parse_results(text)
+    assert rows == []
+    assert next_href is None
+
+
+def test_zu_viele_treffer_wird_auch_am_text_erkannt():
+    assert has_too_many_hits(
+        "<p>Ihre Suche ergab zu viele Treffer. Bitte einschränken.</p>"
+    )
+    normal = (FIXTURES / "ergebnis_muster.html").read_text(encoding="utf-8")
+    assert not has_too_many_hits(normal)
 
 
 def test_folgeseite_wird_erkannt():
