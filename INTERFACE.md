@@ -105,7 +105,7 @@ Fehler mit `--json`:
 |---|---|
 | `0` | Erfolg, auch bei leerer Trefferliste oder keinen neuen Watch-Treffern |
 | `1` | Angefragte Bekanntmachung nicht gefunden (404, 410, Redirect auf Suche, falscher Inhaltstyp) |
-| `2` | Aufruf-, Validierungs- oder Konfigurationsfehler (inkl. Überschreitung der Datenschutzgrenze) |
+| `2` | Aufruf-, Validierungs- oder Konfigurationsfehler (inkl. Überschreitung der Datenschutzgrenze); Portal meldet zu viele Treffer (>1000) |
 | `3` | Netz- oder Quellenfehler (Timeout, HTTP 5xx, unerwartetes HTML/XML) |
 | `4` | Zugriff verweigert bzw. Portal verlangt Login oder lehnt Kriterien ab (derzeit nicht genutzt) |
 

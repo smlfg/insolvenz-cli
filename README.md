@@ -48,6 +48,10 @@ insolvenz watch remove "Beispiel Handel GmbH"
 werden vor Sortierung und Limit angewendet; Folgeseiten werden nachgeladen,
 falls die Quelle welche liefert.
 
+Meldet das Portal zu viele Treffer (über 1000), endet der Befehl mit Exit 2
+statt einer scheinbar leeren Liste. Die Suche lässt sich dann mit `--sitz`,
+`--gericht`, einem Namen oder weniger `--tage` einschränken.
+
 ## Konfiguration
 
 ```bash
