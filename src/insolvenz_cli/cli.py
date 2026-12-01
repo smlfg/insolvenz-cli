@@ -192,3 +192,24 @@ def main(argv: list[str] | None = None) -> int:
         return 130
     except BrokenPipeError:
         return 0
+    except Exception as exc:  # noqa: BLE001 - nie Tracebacks im Terminal
+        message = f"Unerwarteter Fehler: {type(exc).__name__}: {exc}"
+        if json_mode:
+            print(
+                json.dumps(
+                    {
+                        "kommando": kommando,
+                        "fehler": message,
+                        "exit": 3,
+                        "hinweis": "mit `insolvenz --help` die Befehle anzeigen",
+                    },
+                    ensure_ascii=False,
+                )
+            )
+        else:
+            print(f"Fehler: {message}", file=sys.stderr)
+            print(
+                "Nächster Schritt: mit `insolvenz --help` die Befehle anzeigen",
+                file=sys.stderr,
+            )
+        return 3

@@ -152,7 +152,7 @@ def cmd_zeige(args) -> int:
         index = int(referenz)
         if not treffer:
             raise NotFoundError(
-                "Keine letzte Suche vorhanden",
+                "Bekanntmachung nicht gefunden: keine letzte Suche vorhanden",
                 'zuerst `insolvenz suche "Firma" --land bw --tage 7` ausführen',
             )
         if index < 1 or index > len(treffer):
@@ -164,7 +164,7 @@ def cmd_zeige(args) -> int:
         az = (stored.get("aktenzeichen") or "").strip()
         if not az:
             raise NotFoundError(
-                "Gespeicherter Treffer hat kein Aktenzeichen",
+                "Bekanntmachung nicht gefunden: Aktenzeichen fehlt",
                 "mit `insolvenz suche …` erneut suchen",
             )
         kriterien = last.get("kriterien") or {}
